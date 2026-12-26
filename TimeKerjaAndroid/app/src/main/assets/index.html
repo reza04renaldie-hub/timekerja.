@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102b46"><meta name="description" content="Aplikasi timestamp foto kerja dengan GPS, absensi, laporan dan checklist.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>TimeKerja - Timestamp Foto</title>
+<style>
+:root{--navy:#102b46;--blue:#b9e8fb;--ink:#172b3b;--muted:#71808d;--bg:#f3f6f8;--line:#e2e8ed}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:white;padding:15px 17px calc(15px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;justify-content:space-between}.brand{font-size:20px;font-weight:800;letter-spacing:.2px}.sub{font-size:12px;opacity:.75}
+main{max-width:680px;margin:auto;padding:14px 14px 100px}.preview{background:#111;border-radius:17px;overflow:hidden;position:relative;min-height:280px;display:grid;place-items:center}
+video{width:100%;height: min(62vh,520px);object-fit:cover;display:block}.empty{color:#dce5ec;text-align:center;padding:35px}.empty .cam{font-size:42px}
+.overlay{position:absolute;left:12px;right:12px;bottom:12px;color:white;text-shadow:0 1px 4px #000;background:linear-gradient(90deg,#0009,#0002);padding:10px;border-radius:8px;pointer-events:none}
+.time{font-size:30px;font-weight:800;line-height:1.15}.date{font-size:15px;font-weight:650}.place,.coords{font-size:12px;margin-top:4px}
+.status{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.chip{font-size:12px;background:white;border:1px solid var(--line);border-radius:30px;padding:7px 10px;color:#435667}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.btn{border:0;border-radius:12px;padding:13px 12px;font-weight:700;font-size:14px;background:white;color:var(--navy);box-shadow:0 1px 3px #102b4614}.primary{background:var(--blue)}.dark{background:var(--navy);color:white}.btn:disabled{opacity:.45}
+.capture{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;width:100%;padding:16px;font-size:16px}
+.card{background:white;border:1px solid var(--line);border-radius:15px;padding:14px;margin-top:14px}.card h3{margin:0 0 11px;font-size:15px}
+label{font-size:12px;color:var(--muted);display:block;margin:10px 0 5px}input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit;background:#fff;color:var(--ink)}textarea{min-height:80px;resize:vertical}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 3px calc(8px + env(safe-area-inset-bottom));z-index:10}
+nav button{border:0;background:none;color:#778491;font-size:11px;font-weight:650;display:grid;gap:3px;justify-items:center;padding:4px;min-width:54px}nav button span{font-size:21px}nav button.active{color:var(--navy)}
+.panel{display:none}.panel.active{display:block}.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.photo{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}.photo img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.photo small{display:block;padding:7px;font-size:11px;color:var(--muted)}
+.row{display:flex;gap:8px}.row>*{flex:1}.check{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid var(--line)}.check input{width:auto}
+.notice{font-size:12px;color:var(--muted);line-height:1.5}.hidden{display:none!important}
+</style></head>
+<body>
+<header><div class="top"><div><div class="brand">📍 TimeKerja</div><div class="sub">Timestamp foto & aktivitas lapangan</div></div><button class="btn primary" id="installBtn" hidden>＋ Pasang</button></div></header>
+<main>
+<section id="foto" class="panel active">
+ <div class="preview" id="preview">
+  <video id="video" autoplay playsinline muted class="hidden"></video>
+  <div class="empty" id="empty"><div class="cam">📷</div><b>Kamera siap digunakan</b><p>Izinkan akses kamera dan lokasi untuk membuat foto timestamp.</p></div>
+  <div class="overlay"><div class="time" id="clock">--:--:--</div><div class="date" id="dateText">Memuat tanggal…</div><div class="place" id="placeText">Lokasi belum diambil</div><div class="coords" id="coordText">Koordinat: --</div></div>
+ </div>
+ <div class="status"><span class="chip" id="gpsStatus">● GPS belum aktif</span><span class="chip" id="camStatus">● Kamera belum aktif</span></div>
+ <div class="actions"><button class="btn primary" id="startCam">▶ Buka Kamera</button><button class="btn" id="gpsBtn">◎ Ambil Lokasi GPS</button><button class="btn" id="switchCam">⇄ Balik Kamera</button><button class="btn" id="localBtn">▣ Pilih Foto Lokal</button></div>
+ <button class="btn dark capture" id="takePhoto" disabled>◉ Ambil Foto Timestamp</button>
+ <input type="file" id="localFile" accept="image/*" hidden>
+ <div class="card"><h3>Pengaturan timestamp</h3>
+ <label>Nama pekerja / petugas</label><input id="worker" placeholder="Nama lengkap">
+ <label>Nama proyek / lokasi kerja</label><input id="project" placeholder="Contoh: Proyek pembangunan">
+ <label>Keterangan foto</label><input id="note" placeholder="Contoh: Kondisi pekerjaan hari ini">
+ <label>Format tampilan</label><select id="stampStyle"><option value="full">Lengkap (tanggal, lokasi, koordinat)</option><option value="compact">Ringkas (tanggal dan lokasi)</option><option value="minimal">Minimal (tanggal dan jam)</option></select>
+ <p class="notice">Foto yang diambil akan disimpan di galeri aplikasi bersama tulisan timestamp. Pastikan izin kamera dan lokasi diberikan.</p></div>
+</section>
+<section id="absensi" class="panel">
+ <div class="card"><h3>Absensi kerja</h3><label>Nama</label><input id="attName" placeholder="Nama karyawan"><label>Divisi / proyek</label><input id="attProject" placeholder="Divisi atau proyek"><div class="row" style="margin-top:12px"><button class="btn primary" id="checkIn">Masuk</button><button class="btn" id="checkOut">Pulang</button></div><p id="attStatus" class="notice">Belum ada absensi hari ini.</p></div>
+ <div class="card"><h3>Riwayat absensi</h3><div id="attendanceList" class="notice">Belum ada data.</div></div>
+</section>
+<section id="laporan" class="panel">
+ <div class="card"><h3>Buat laporan pekerjaan</h3><label>Judul laporan</label><input id="reportTitle" placeholder="Laporan pekerjaan harian"><label>Uraian pekerjaan</label><textarea id="reportBody" placeholder="Tuliskan kegiatan, hasil, dan kendala..."></textarea><label>Nama petugas</label><input id="reportWorker" placeholder="Nama petugas"><button class="btn primary" id="saveReport" style="margin-top:12px;width:100%">Simpan Laporan</button></div>
+ <div class="card"><h3>Laporan tersimpan</h3><div id="reportList" class="notice">Belum ada laporan.</div></div>
+</section>
+<section id="videoPanel" class="panel">
+ <div class="card"><h3>Video dokumentasi</h3><p class="notice">Rekam video singkat langsung dari kamera. Video tersimpan pada perangkat melalui unduhan.</p><button class="btn primary" id="recordVideo">● Mulai Rekam</button><button class="btn" id="stopVideo" disabled>■ Hentikan</button><p id="videoStatus" class="notice">Belum merekam.</p></div>
+</section>
+<section id="checklist" class="panel">
+ <div class="card"><h3>Daftar periksa pekerjaan</h3><label>Nama checklist</label><input id="listName" placeholder="Pemeriksaan harian"><div id="checks"></div><div class="row" style="margin-top:10px"><input id="newCheck" placeholder="Tambah item pemeriksaan"><button class="btn" id="addCheck">Tambah</button></div><button class="btn primary" id="saveChecks" style="margin-top:12px;width:100%">Simpan Checklist</button></div>
+ <div class="card"><h3>Checklist tersimpan</h3><div id="checkHistory" class="notice">Belum ada checklist.</div></div>
+</section>
+<section id="galeri" class="panel"><div class="card"><h3>Foto lokal</h3><p class="notice">Foto timestamp yang sudah dibuat tersimpan di perangkat ini.</p><div id="gallery" class="gallery"></div></div></section>
+</main>
+<nav>
+<button class="active" data-tab="foto"><span>📷</span>Foto</button><button data-tab="absensi"><span>🕘</span>Absensi</button><button data-tab="laporan"><span>▤</span>Laporan</button><button data-tab="videoPanel"><span>🎥</span>Video</button><button data-tab="checklist"><span>☑</span>Periksa</button><button data-tab="galeri"><span>▦</span>Galeri</button>
+</nav>
+<canvas id="canvas" class="hidden"></canvas>
+<script>
+const $=id=>document.getElementById(id);
+let stream=null,front=false,geo=null,mediaRecorder=null,chunks=[],db;
+const openDB=()=>new Promise((resolve,reject)=>{let r=indexedDB.open('TimeKerjaDB',1);r.onupgradeneeded=()=>{let d=r.result;['photos','attendance','reports','checks'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id',autoIncrement:true})})};r.onsuccess=()=>{db=r.result;resolve(db)};r.onerror=()=>reject(r.error)});
+function store(name,mode='readonly'){return db.transaction(name,mode).objectStore(name)}
+function add(name,obj){return new Promise((res,rej)=>{let r=store(name,'readwrite').add(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function all(name){return new Promise((res,rej)=>{let r=store(name).getAll();r.onsuccess=()=>res(r.result.reverse());r.onerror=()=>rej(r.error)})}
+function tick(){let d=new Date();$('clock').textContent=d.toLocaleTimeString('id-ID',{hour12:false});$('dateText').textContent=d.toLocaleDateString('id-ID',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})}
+setInterval(tick,1000);tick();
+async function startCamera(){try{if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment'},audio:true});$('video').srcObject=stream;$('video').classList.remove('hidden');$('empty').classList.add('hidden');$('camStatus').textContent='● Kamera aktif';$('takePhoto').disabled=false}catch(e){alert('Kamera tidak dapat dibuka. Pastikan izin kamera diberikan dan aplikasi dibuka melalui HTTPS.');}}
+$('startCam').onclick=startCamera;
+$('switchCam').onclick=()=>{front=!front;startCamera()};
+$('gpsBtn').onclick=()=>{if(!navigator.geolocation){alert('GPS tidak didukung');return}navigator.geolocation.getCurrentPosition(async p=>{geo={lat:p.coords.latitude,lon:p.coords.longitude};$('coordText').textContent=`Koordinat: ${geo.lat.toFixed(6)}°, ${geo.lon.toFixed(6)}°`;$('gpsStatus').textContent='● GPS aktif';try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${geo.lat}&lon=${geo.lon}`);let j=await r.json();$('placeText').textContent=j.display_name||'Lokasi berhasil diambil'}catch{$('placeText').textContent='Lokasi berhasil diambil'}},e=>alert('Lokasi gagal diambil. Aktifkan GPS dan izinkan akses lokasi.'),{enableHighAccuracy:true,timeout:15000})};
+function stamp(ctx,w,h){let style=$('stampStyle').value;let lines=[$('clock').textContent+' | '+$('dateText').textContent];if(style!=='minimal')lines.push($('placeText').textContent);if(style==='full')lines.push($('coordText').textContent);if($('worker').value)lines.push('Petugas: '+$('worker').value);if($('project').value)lines.push('Proyek: '+$('project').value);if($('note').value)lines.push('Keterangan: '+$('note').value);
+let fs=Math.max(13,Math.round(w*.022)),pad=fs*.7,line=fs*1.35,boxH=pad*2+line*lines.length;ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(0,h-boxH,w,boxH);ctx.fillStyle='#fff';ctx.font=`600 ${fs}px system-ui`;lines.forEach((t,i)=>ctx.fillText(t.slice(0,180),pad,h-boxH+pad+fs+i*line, w-pad*2))}
+async function saveCanvas(blob){let url=URL.createObjectURL(blob);let img=new Image();img.onload=async()=>{let c=$('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;let ctx=c.getContext('2d');ctx.drawImage(img,0,0);stamp(ctx,c.width,c.height);c.toBlob(async b=>{await add('photos',{blob:b,date:new Date().toISOString(),worker:$('worker').value,project:$('project').value});await renderGallery();let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='TimeKerja_'+Date.now()+'.jpg';a.click();URL.revokeObjectURL(url)},'image/jpeg',.92);URL.revokeObjectURL(url)};img.src=url}
+$('takePhoto').onclick=()=>{let v=$('video');if(!v.videoWidth)return;let c=$('canvas');c.width=v.videoWidth;c.height=v.videoHeight;let ctx=c.getContext('2d');ctx.drawImage(v,0,0);c.toBlob(saveCanvas,'image/jpeg',.94)};
+$('localBtn').onclick=()=>$('localFile').click();
+$('localFile').onchange=e=>{let f=e.target.files[0];if(f)saveCanvas(f)};
+async function renderGallery(){let a=await all('photos');$('gallery').innerHTML='';for(let p of a){let u=URL.createObjectURL(p.blob),d=document.createElement('div');d.className='photo';d.innerHTML=`<img src="${u}"><small>${new Date(p.date).toLocaleString('id-ID')}<br>${p.worker||'Tanpa nama'}</small>`;$('gallery').append(d)}}
+function nav(){document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===b.dataset.tab));if(b.dataset.tab==='galeri')renderGallery()})}nav();
+async function attendance(type){let name=$('attName').value.trim();if(!name){alert('Isi nama terlebih dahulu');return}let rec={name,project:$('attProject').value,type,time:new Date().toISOString(),location:geo?`${geo.lat}, ${geo.lon}`:'GPS belum diambil'};await add('attendance',rec);renderAttendance()}
+async function renderAttendance(){let a=await all('attendance');$('attendanceList').innerHTML=a.map(x=>`<p>${x.name} — <b>${x.type}</b><br>${new Date(x.time).toLocaleString('id-ID')}<br><small>${x.project||''} · ${x.location}</small></p>`).join('')||'Belum ada data.'}
+$('checkIn').onclick=()=>attendance('Masuk');$('checkOut').onclick=()=>attendance('Pulang');
+$('saveReport').onclick=async()=>{if(!$('reportTitle').value.trim()||!$('reportBody').value.trim()){alert('Isi judul dan uraian laporan');return}await add('reports',{title:$('reportTitle').value,body:$('reportBody').value,worker:$('reportWorker').value,time:new Date().toISOString()});$('reportBody').value='';renderReports()};
+async function renderReports(){let a=await all('reports');$('reportList').innerHTML=a.map(x=>`<p><b>${x.title}</b><br>${x.body}<br><small>${x.worker||''} · ${new Date(x.time).toLocaleString('id-ID')}</small></p>`).join('')||'Belum ada laporan.'}
+$('recordVideo').onclick=async()=>{if(!stream)await startCamera();if(!stream)return;try{chunks=[];mediaRecorder=new MediaRecorder(stream);mediaRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};mediaRecorder.onstop=()=>{let b=new Blob(chunks,{type:mediaRecorder.mimeType||'video/webm'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='TimeKerja_video_'+Date.now()+'.webm';a.click();$('videoStatus').textContent='Video berhasil disiapkan untuk disimpan.'};mediaRecorder.start();$('recordVideo').disabled=true;$('stopVideo').disabled=false;$('videoStatus').textContent='Sedang merekam…'}catch(e){alert('Perekaman video tidak didukung pada browser ini.')}}
+$('stopVideo').onclick=()=>{if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();$('recordVideo').disabled=false;$('stopVideo').disabled=true};
+let checklistItems=['Gunakan APD','Periksa area kerja','Periksa peralatan','Dokumentasikan hasil pekerjaan'];
+function drawChecks(){$('checks').innerHTML='';checklistItems.forEach((x,i)=>{let l=document.createElement('label');l.className='check';l.innerHTML=`<input type="checkbox"> <span>${x}</span>`;$('checks').append(l)})}drawChecks();
+$('addCheck').onclick=()=>{let v=$('newCheck').value.trim();if(v){checklistItems.push(v);$('newCheck').value='';drawChecks()}};
+$('saveChecks').onclick=async()=>{let items=[...$('checks').querySelectorAll('label')].map(l=>({task:l.querySelector('span').textContent,done:l.querySelector('input').checked}));await add('checks',{name:$('listName').value||'Checklist',items,time:new Date().toISOString()});renderChecks()};
+async function renderChecks(){let a=await all('checks');$('checkHistory').innerHTML=a.map(x=>`<p><b>${x.name}</b> · ${new Date(x.time).toLocaleString('id-ID')}<br>${x.items.map(i=>(i.done?'☑ ':'□ ')+i.task).join('<br>')}</p>`).join('')||'Belum ada checklist.'}
+let deferred;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('installBtn').hidden=false});$('installBtn').onclick=async()=>{if(deferred){deferred.prompt();deferred=null}};
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+openDB().then(()=>{renderGallery();renderAttendance();renderReports();renderChecks()}).catch(e=>console.error(e));
+</script></body></html>
